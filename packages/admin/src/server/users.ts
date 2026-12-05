@@ -1,12 +1,13 @@
 import { ORPCError } from "@orpc/server";
 import { db } from "@starter/db";
 import { session, user } from "@starter/db/schema/auth";
-import { and, count, desc, eq, gt, ilike, isNotNull, isNull, or } from "drizzle-orm";
+import { and, count, desc, eq, gt, ilike, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { fetchPaged, resolvePageSize } from "../pagination";
 import type { UsersSearch } from "../search";
 import { recordAdminAudit } from "./audit";
+import { listPayments, listSubscriptions } from "./billing";
 import { runIdempotent } from "./idempotency";
 
 export async function listUsers(input: UsersSearch) {
@@ -22,7 +23,14 @@ export async function listUsers(input: UsersSearch) {
 
   const where = conditions.length > 0 ? and(...conditions) : undefined;
 
-  const paged = await fetchPaged(page, pageSize, async (targetPage) => {
+  const latestSession = db
+    .select({ createdAt: session.createdAt })
+    .from(session)
+    .where(eq(session.userId, user.id))
+    .orderBy(desc(session.createdAt))
+    .limit(1);
+
+  return fetchPaged(page, pageSize, async (targetPage) => {
     const [items, totals] = await Promise.all([
       db
         .select({
@@ -31,24 +39,22 @@ export async function listUsers(input: UsersSearch) {
           email: user.email,
           disabledAt: user.disabledAt,
           createdAt: user.createdAt,
+          latestSessionAt: sql`(${latestSession})`.mapWith(session.createdAt),
         })
         .from(user)
         .where(where)
-        .orderBy(desc(user.createdAt))
+        .orderBy(desc(user.createdAt), desc(user.id))
         .limit(pageSize)
         .offset((targetPage - 1) * pageSize),
       db.select({ total: count() }).from(user).where(where),
     ]);
-    return { items, total: totals[0]?.total ?? 0 };
+    return {
+      items: items.map((row) => ({ ...row, disabled: row.disabledAt != null })),
+      total: totals[0]?.total ?? 0,
+    };
   });
-
-  return {
-    ...paged,
-    items: paged.items.map((row) => ({ ...row, disabled: row.disabledAt != null })),
-  };
 }
 
-/** 详情只暴露账户本身与会话元数据；额度、订单等业务数据由应用侧自行扩展。 */
 export async function getUserDetail(userId: string) {
   const rows = await db
     .select({
@@ -68,22 +74,28 @@ export async function getUserDetail(userId: string) {
     throw new ORPCError("NOT_FOUND", { message: "未找到该用户" });
   }
 
-  const sessions = await db
-    .select({
-      id: session.id,
-      createdAt: session.createdAt,
-      expiresAt: session.expiresAt,
-      ipAddress: session.ipAddress,
-      userAgent: session.userAgent,
-    })
-    .from(session)
-    .where(and(eq(session.userId, userId), gt(session.expiresAt, new Date())))
-    .orderBy(desc(session.createdAt))
-    .limit(20);
+  const [sessions, payments, subscriptions] = await Promise.all([
+    db
+      .select({
+        id: session.id,
+        createdAt: session.createdAt,
+        expiresAt: session.expiresAt,
+        ipAddress: session.ipAddress,
+        userAgent: session.userAgent,
+      })
+      .from(session)
+      .where(and(eq(session.userId, userId), gt(session.expiresAt, new Date())))
+      .orderBy(desc(session.createdAt))
+      .limit(20),
+    listPayments(userId),
+    listSubscriptions(userId),
+  ]);
 
   return {
     user: { ...found, disabled: found.disabledAt != null },
     sessions,
+    payments,
+    subscriptions,
   };
 }
 

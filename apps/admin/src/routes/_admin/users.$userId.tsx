@@ -1,4 +1,5 @@
 import {
+  BillingTables,
   Field,
   Page,
   PageHeader,
@@ -62,6 +63,11 @@ function UserDetailPage() {
               </Field>
             </div>
           </Section>
+
+          <BillingTables
+            payments={{ rows: query.data.payments }}
+            subscriptions={{ rows: query.data.subscriptions }}
+          />
 
           <Section
             title="活跃会话"

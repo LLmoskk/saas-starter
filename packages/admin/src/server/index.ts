@@ -1,5 +1,6 @@
 export * from "./audit";
 export * from "./audit-log";
+export * from "./billing";
 export * from "./config";
 export * from "./context";
 export * from "./idempotency";

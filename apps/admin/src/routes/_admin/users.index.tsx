@@ -67,6 +67,7 @@ function UsersPage() {
               : "账户已恢复，可重新登录",
         );
         void queryClient.invalidateQueries({ queryKey: orpc.users.list.key() });
+        void queryClient.invalidateQueries({ queryKey: orpc.users.detail.key() });
         setTarget(null);
       },
       onError: (error) => toast.error(error.message),
@@ -91,7 +92,7 @@ function UsersPage() {
 
   return (
     <Page>
-      <PageHeader title="用户" description="搜索账户，查看注册时间并按需禁用或恢复。" />
+      <PageHeader title="用户" />
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <form
@@ -129,12 +130,13 @@ function UsersPage() {
 
       <Panel>
         <TableWrap>
-          <table className="admin-table min-w-[640px]">
+          <table className="admin-table min-w-[760px]">
             <thead>
               <tr>
                 <th>邮箱</th>
                 <th>名称</th>
                 <th>注册时间</th>
+                <th>最近会话</th>
                 <th>状态</th>
                 <th className="text-right">操作</th>
               </tr>
@@ -146,6 +148,9 @@ function UsersPage() {
                   <td className="max-w-40 truncate text-muted-foreground">{row.name || "—"}</td>
                   <td className="whitespace-nowrap text-[11px] text-muted-foreground">
                     <Time value={row.createdAt} />
+                  </td>
+                  <td className="whitespace-nowrap text-muted-foreground">
+                    <Time value={row.latestSessionAt} showIso={false} />
                   </td>
                   <td>
                     <StatusChip tone={row.disabled ? "danger" : "ok"}>
@@ -172,14 +177,14 @@ function UsersPage() {
                 </tr>
               ))}
               {query.data && query.data.items.length === 0 ? (
-                <TableState colSpan={5}>没有匹配的用户</TableState>
+                <TableState colSpan={6}>没有匹配的用户</TableState>
               ) : null}
               {query.isError && !query.data ? (
-                <TableState colSpan={5} tone="danger">
+                <TableState colSpan={6} tone="danger">
                   用户列表加载失败，请重试。
                 </TableState>
               ) : null}
-              {!query.data && !query.isError ? <TableState colSpan={5}>加载中…</TableState> : null}
+              {!query.data && !query.isError ? <TableState colSpan={6}>加载中…</TableState> : null}
             </tbody>
           </table>
         </TableWrap>

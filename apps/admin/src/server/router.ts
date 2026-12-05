@@ -1,8 +1,12 @@
 import { services } from "@starter/env/server";
-import { createAdminRouter, recordAdminAudit } from "@starter/admin/server";
+import {
+  createAdminRouter,
+  listPayments,
+  listSubscriptions,
+  recordAdminAudit,
+} from "@starter/admin/server";
 import { db } from "@starter/db";
 import { blogPost } from "@starter/db/schema/blog";
-import { payment, subscription } from "@starter/db/schema/payment";
 import { createBlogImageUpload } from "@starter/storage";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -40,12 +44,8 @@ export const adminRouter = {
     storage: Boolean(services.storage),
   })),
   payments: {
-    list: core.adminProcedure.handler(() =>
-      db.select().from(payment).orderBy(desc(payment.updatedAt)).limit(100),
-    ),
-    subscriptions: core.adminProcedure.handler(() =>
-      db.select().from(subscription).orderBy(desc(subscription.updatedAt)).limit(100),
-    ),
+    list: core.adminProcedure.handler(() => listPayments()),
+    subscriptions: core.adminProcedure.handler(() => listSubscriptions()),
   },
   blog: {
     list: core.adminProcedure.handler(() =>
