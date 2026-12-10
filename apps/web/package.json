@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@iconify/react": "^6.0.2",
-    "@inlang/paraglide-js": "^2.29.0",
+    "@inlang/paraglide-js": "^3.5.1",
     "@orpc/client": "catalog:",
     "@orpc/server": "catalog:",
     "@orpc/tanstack-query": "^1.15.7",

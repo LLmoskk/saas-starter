@@ -30,3 +30,4 @@ minimumReleaseAgeExclude:
   - "@better-auth/prisma-adapter@1.7.11"
   - "@better-auth/telemetry@1.7.11"
   - better-auth@1.7.11
+  - "@inlang/paraglide-js@3.5.1"
