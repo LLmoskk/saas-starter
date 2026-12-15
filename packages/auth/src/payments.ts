@@ -2,7 +2,13 @@ import { db } from "@starter/db";
 import { payment, subscription, webhookEvent } from "@starter/db/schema/payment";
 import { user } from "@starter/db/schema/auth";
 import { env, services } from "@starter/env/server";
-import { ChangeTiming, WaffoPancake, WebhookEventType, type WebhookEvent } from "@waffo/pancake-ts";
+import {
+  ChangeTiming,
+  WaffoPancake,
+  WaffoPancakeError,
+  WebhookEventType,
+  type WebhookEvent,
+} from "@waffo/pancake-ts";
 import { and, eq, inArray } from "drizzle-orm";
 import { OPEN_SUBSCRIPTION_STATUSES, WAFFO_CONSUMER_PORTAL_URL } from "./payment-contract";
 
@@ -35,7 +41,7 @@ export async function createCheckout(userId: string, email: string, productId: s
   if (
     origin &&
     (openSubscriptions.length !== 1 ||
-      origin.status === "past_due" ||
+      origin.status !== "active" ||
       !origin.orderId.startsWith("ORD_"))
   ) {
     return { checkoutUrl: WAFFO_CONSUMER_PORTAL_URL, sessionId: null, kind: "portal" as const };
@@ -50,8 +56,10 @@ export async function createCheckout(userId: string, email: string, productId: s
     orderMerchantExternalId: `checkout-${crypto.randomUUID()}`,
   };
   const options = { idempotencyKey: `checkout-${crypto.randomUUID()}` };
-  const result = origin
-    ? await waffoClient.checkout.authenticated.createPlanChange(
+  let result: Awaited<ReturnType<WaffoPancake["checkout"]["authenticated"]["create"]>>;
+  if (origin) {
+    try {
+      result = await waffoClient.checkout.authenticated.createPlanChange(
         {
           ...common,
           originOrderId: origin.orderId,
@@ -61,8 +69,32 @@ export async function createCheckout(userId: string, email: string, productId: s
             : {}),
         },
         options,
-      )
-    : await waffoClient.checkout.authenticated.create({ ...common, buyerEmail: email }, options);
+      );
+    } catch (error) {
+      if (
+        error instanceof WaffoPancakeError &&
+        error.errors.some((entry) =>
+          /only an active subscription can change plan/i.test(entry.message),
+        )
+      ) {
+        console.error(
+          "[create-plan-change] remote subscription not active, falling back to portal",
+          {
+            userId,
+            orderId: origin.orderId,
+            errors: error.errors,
+          },
+        );
+        return { checkoutUrl: WAFFO_CONSUMER_PORTAL_URL, sessionId: null, kind: "portal" as const };
+      }
+      throw error;
+    }
+  } else {
+    result = await waffoClient.checkout.authenticated.create(
+      { ...common, buyerEmail: email },
+      options,
+    );
+  }
   const checkoutUrl = new URL(result.checkoutUrl);
   if (env.WAFFO_ENVIRONMENT === "test") checkoutUrl.searchParams.set("test", "true");
   return {
