@@ -138,9 +138,12 @@ const subscriptionStates: Record<string, string> = {
 export async function processWaffoEvent(event: WebhookEvent) {
   const data = event.data;
   await db.transaction(async (tx) => {
+    // Waffo reuses the business ID (ORD_xxx / PAY_xxx / REF_xxx) as `event.id` in production
+    // rather than a per-delivery UUID, so deduplicate by delivery tuple instead of bare `event.id`.
+    const dedupId = `${event.id}:${event.eventType}:${event.timestamp}`;
     const inserted = await tx
       .insert(webhookEvent)
-      .values({ id: event.id, eventType: event.eventType })
+      .values({ id: dedupId, eventType: event.eventType })
       .onConflictDoNothing()
       .returning({ id: webhookEvent.id });
     if (!inserted.length) return;
