@@ -9,7 +9,7 @@ import {
   WebhookEventType,
   type WebhookEvent,
 } from "@waffo/pancake-ts";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, lte } from "drizzle-orm";
 import { OPEN_SUBSCRIPTION_STATUSES, WAFFO_CONSUMER_PORTAL_URL } from "./payment-contract";
 
 export const products = services.payments?.products ?? [];
@@ -21,6 +21,21 @@ function paymentClient() {
     environment: env.WAFFO_ENVIRONMENT,
   });
 }
+export async function createCustomerPortalUrl(userId: string): Promise<string> {
+  const storeId = services.payments?.storeId;
+  if (!storeId) return WAFFO_CONSUMER_PORTAL_URL;
+  try {
+    const { portalUrl } = await paymentClient().auth.createCustomerPortalLink({
+      storeId,
+      buyerIdentity: userId,
+    });
+    return portalUrl;
+  } catch (error) {
+    console.warn("[waffo] createCustomerPortalLink failed, falling back to login portal", error);
+    return WAFFO_CONSUMER_PORTAL_URL;
+  }
+}
+
 export async function createCheckout(userId: string, email: string, productId: string) {
   const waffoClient = paymentClient();
   const product = products.find((x) => x.id === productId);
@@ -44,7 +59,11 @@ export async function createCheckout(userId: string, email: string, productId: s
       origin.status !== "active" ||
       !origin.orderId.startsWith("ORD_"))
   ) {
-    return { checkoutUrl: WAFFO_CONSUMER_PORTAL_URL, sessionId: null, kind: "portal" as const };
+    return {
+      checkoutUrl: await createCustomerPortalUrl(userId),
+      sessionId: null,
+      kind: "portal" as const,
+    };
   }
   if (origin?.productId === product.id) throw new Error("This is your current plan");
   const common = {
@@ -85,7 +104,11 @@ export async function createCheckout(userId: string, email: string, productId: s
             errors: error.errors,
           },
         );
-        return { checkoutUrl: WAFFO_CONSUMER_PORTAL_URL, sessionId: null, kind: "portal" as const };
+        return {
+          checkoutUrl: await createCustomerPortalUrl(userId),
+          sessionId: null,
+          kind: "portal" as const,
+        };
       }
       throw error;
     }
@@ -136,7 +159,14 @@ const subscriptionStates: Record<string, string> = {
   [WebhookEventType.SubscriptionPastDue]: "past_due",
 };
 export async function processWaffoEvent(event: WebhookEvent) {
+  if (
+    (services.payments?.storeId && event.storeId !== services.payments.storeId) ||
+    event.mode !== env.WAFFO_ENVIRONMENT
+  ) {
+    throw new Error("Webhook store or environment mismatch");
+  }
   const data = event.data;
+  const eventAt = new Date(event.timestamp);
   await db.transaction(async (tx) => {
     // Waffo reuses the business ID (ORD_xxx / PAY_xxx / REF_xxx) as `event.id` in production
     // rather than a per-delivery UUID, so deduplicate by delivery tuple instead of bare `event.id`.
@@ -161,6 +191,7 @@ export async function processWaffoEvent(event: WebhookEvent) {
           productId: data.orderMetadata?.productId ?? null,
           productName: data.productName,
           status,
+          updatedAt: eventAt,
           currentPeriodEnd: data.currentPeriodEnd ? new Date(data.currentPeriodEnd) : null,
         })
         .onConflictDoUpdate({
@@ -170,8 +201,9 @@ export async function processWaffoEvent(event: WebhookEvent) {
             status,
             productName: data.productName,
             currentPeriodEnd: data.currentPeriodEnd ? new Date(data.currentPeriodEnd) : null,
-            updatedAt: new Date(),
+            updatedAt: eventAt,
           },
+          setWhere: lte(subscription.updatedAt, eventAt),
         });
     }
     if (

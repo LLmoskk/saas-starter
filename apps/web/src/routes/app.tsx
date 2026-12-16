@@ -13,10 +13,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { orpc } from "@/utils/orpc";
 import { m } from "@/paraglide/messages";
-import {
-  OPEN_SUBSCRIPTION_STATUSES,
-  WAFFO_CONSUMER_PORTAL_URL,
-} from "@starter/auth/payment-contract";
+import { OPEN_SUBSCRIPTION_STATUSES } from "@starter/auth/payment-contract";
 export const Route = createFileRoute("/app")({
   head: () => seoHead("/app", { title: m["app.title"](), indexable: false }),
   component: App,
@@ -149,7 +146,7 @@ function App() {
                 </table>
               </div>
               <p>
-                <a href={WAFFO_CONSUMER_PORTAL_URL} target="_blank" rel="noopener noreferrer">
+                <a href="/api/billing/portal" target="_blank" rel="noopener noreferrer">
                   {m["app.manageSubscription"]()}
                 </a>
               </p>
