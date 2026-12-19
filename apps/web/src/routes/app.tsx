@@ -1,3 +1,4 @@
+import { LoginButton } from "@/components/auth-form";
 import { seoHead } from "@/utils/seo";
 import { Card, CardContent } from "@shadcn/ui/components/card";
 import { Button } from "@shadcn/ui/components/button";
@@ -8,7 +9,6 @@ import {
   DialogTitle,
   DialogClose,
 } from "@shadcn/ui/components/dialog";
-import { Link } from "@tanstack/react-router";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { orpc } from "@/utils/orpc";
@@ -40,7 +40,7 @@ function App() {
       <main>
         <Card>
           <CardContent>
-            <Link to="/login">{m["auth.signin"]()}</Link>
+            <LoginButton />
           </CardContent>
         </Card>
       </main>

@@ -1,3 +1,4 @@
+import { LoginButton } from "@/components/auth-form";
 import { seoHead } from "@/utils/seo";
 import type { QueryClient } from "@tanstack/react-query";
 import {
@@ -66,7 +67,7 @@ function RootDocument() {
             <Link to="/">{m["nav.home"]()}</Link>
             <Link to="/app">{m["nav.app"]()}</Link>
             <Link to="/blog">{m["nav.blog"]()}</Link>
-            <Link to="/login">{m["nav.login"]()}</Link>
+            <LoginButton navigation />
             <div className="ml-auto flex gap-3" aria-label={m["nav.language"]()}>
               {locales.map((locale) =>
                 available.includes(locale) ? (
