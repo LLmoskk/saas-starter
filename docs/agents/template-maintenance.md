@@ -4,13 +4,14 @@
 
 ## 新项目初始化
 
-1. 从模板 main 创建项目，保留 `AGENTS.md`、`CODING_STANDARDS.md`、`DESIGN.md`、`.agents/skills`、检查脚本、`.githooks` 和 CI 工作流；记录模板提交号，便于后续比较。
+1. 从模板 main 创建项目，保留 `AGENTS.md`、`CODING_STANDARDS.md`、`DESIGN.md`、检查脚本、`.githooks` 和 CI 工作流；记录模板提交号，便于后续比较。
 2. 先检查实际目录、依赖、脚本与配置，再调整品牌、域名、主题、语言、商品和业务权益。配置与 SEO 按 `docs/configuration.md`，支付按 `docs/waffo.md`，发布按 `docs/cloudflare.md`。模板的支付记录能力不等于业务权益已经实现。
-3. 修改设计稿时同步 `DESIGN.md` 与主题；保留 Tailwind 和共享控件实现路径，原子组件按 `DESIGN.md` 优先使用 shadcn；以实际初始化状态区分新增与存量迁移。外部设计系统的视觉目标不要求复制它的组件库或样式组织方式。
-4. 领域术语确定后写入根 `GLOSSARY.md`；影响后续实现的架构决策记录在 `docs/adr/`。没有这些文件时按现有代码探索，等实际形成决策再建文档。
-5. 安装依赖启用提交检查；在初始化 Git 后安装或运行 `pnpm setup:local`。按需执行静态检查并记录结果，自动化测试与浏览器验收仍遵循根 AGENTS 的用户授权约定。
+3. 为新项目分配独立的本地 PostgreSQL 实例与未占用端口：修改 `packages/db/docker-compose.yml` 的 `name`、`container_name`、`POSTGRES_DB`、数据卷名与宿主机端口映射，并同步更新 `apps/web/env.local.example`、`apps/web/wrangler.jsonc`、`apps/web/cloudflare.config.ts`、`apps/admin/wrangler.jsonc`、`apps/admin/cloudflare.config.ts` 及 `README.md` / `README.en.md`，不要复用模板或其他项目的 Postgres 容器或端口。
+4. 修改设计稿时同步 `DESIGN.md` 与主题；保留 Tailwind 和共享控件实现路径，原子组件按 `DESIGN.md` 优先使用 shadcn；以实际初始化状态区分新增与存量迁移。外部设计系统的视觉目标不要求复制它的组件库或样式组织方式。
+5. 领域术语确定后写入根 `GLOSSARY.md`；影响后续实现的架构决策记录在 `docs/adr/`。没有这些文件时按现有代码探索，等实际形成决策再建文档。
+6. 安装依赖启用提交检查；在初始化 Git 后安装或运行 `pnpm setup:local`。按需执行静态检查并记录结果，自动化测试与浏览器验收仍遵循根 AGENTS 的用户授权约定。
 
-初始化完成的标准：品牌与商品指向新产品，文档路径和命令可解析，功能开关与实际服务一致，检查入口及 CI 随仓库继承。不要从另一个产品整体覆盖模板的 AGENTS。
+初始化完成的标准：品牌、本地独立数据库实例与商品均指向新产品，文档路径和命令可解析，功能开关与实际服务一致，检查入口及 CI 随仓库继承。不要从另一个产品整体覆盖模板的 AGENTS。
 
 ## 规则放置
 
