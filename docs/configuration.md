@@ -37,3 +37,10 @@
 - 新增公开页面时同时维护页面 SEO 与 sitemap，不把“所有路由都允许索引”作为默认行为。
 
 参考：[Paraglide 路由](https://paraglidejs.com/i18n-routing)、[Google 多语言页面](https://developers.google.com/search/docs/specialty/international/localized-versions)。
+
+## Agent 发现与内容协商
+
+- `apps/web/src/routes/robots[.]txt.ts` 是 `/robots.txt` 的唯一事实源，生产环境默认输出 `Content-Signal: search=yes, ai-input=yes, ai-train=no`。不要在 `apps/web/public/robots.txt` 再放静态副本，否则 Cloudflare Workers 静态资源会盖住动态路由。
+- `apps/web/src/utils/agent-discovery.ts` 与 `apps/web/src/server.ts` 默认提供：`/llms.txt`、首页 `/` 的 `Accept: text/markdown` 内容协商（HTML 与 Markdown 响应均带 `Vary: Accept`，不依赖 Cloudflare Pro 套餐）、首页 RFC 8288 `Link` 响应头，以及未命中 `/.well-known/*` 的快速 `404`（避免穿透 TanStack Start SSR 返回 `406` 或拖慢扫描）。新项目初始化时替换 `buildSiteMarkdown` 中的产品简介与公开页面清单。
+- 若项目接入自定义 Worker HTML 缓存，需在缓存层之后再追加 `Vary: Accept`，避免触发缓存响应的 `Vary` 白名单过滤导致缓存全部 `BYPASS`。
+- 只有当产品真实对外提供 MCP Server、公开 REST API 或 Agent Skill 时，才补充 `/api/mcp/server-card`（SEP-2127）、`/.well-known/ai-catalog.json`（ARD）、`/.well-known/agent-skills/index.json` 或 `/.well-known/api-catalog`（RFC 9727），并放在 Worker 入口返回以保证本地开发与 Cloudflare Workers 的 `Content-Type` 与 CORS 头一致；不为工具型 SaaS 硬造电商（UCP / ACP）或链上按次支付（x402 / MPP）发现文件。

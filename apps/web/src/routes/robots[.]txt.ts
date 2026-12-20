@@ -8,8 +8,21 @@ export const Route = createFileRoute("/robots.txt")({
         new Response(
           import.meta.env.MODE === "preview"
             ? "User-agent: *\nDisallow: /\n"
-            : `User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${siteUrl("/sitemap.xml", "en")}\n`,
-          { headers: { "content-type": "text/plain; charset=utf-8" } },
+            : [
+                "User-agent: *",
+                "Content-Signal: search=yes, ai-input=yes, ai-train=no",
+                "Allow: /",
+                "Disallow: /api/",
+                "",
+                `Sitemap: ${siteUrl("/sitemap.xml", "en")}`,
+                "",
+              ].join("\n"),
+          {
+            headers: {
+              "content-type": "text/plain; charset=utf-8",
+              "cache-control": "public, max-age=3600",
+            },
+          },
         ),
     },
   },

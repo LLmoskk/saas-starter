@@ -3,6 +3,7 @@ import handler, { createServerEntry } from "@tanstack/react-start/server-entry";
 import { runInWorkerRequest, type WorkerEnv, type WorkerContext } from "@starter/db/worker";
 import { isWorkersRuntime } from "@starter/env/runtime";
 import { paraglideMiddleware } from "./paraglide/server.js";
+import { handleAgentDiscoveryRequest, withAgentDiscoveryHeaders } from "./utils/agent-discovery";
 
 let sentryReady = false;
 function ensureSentry() {
@@ -22,11 +23,13 @@ export default createServerEntry(
       ensureSentry();
       const bindings = rest[0] as WorkerEnv | undefined;
       const ctx = rest[1] as WorkerContext | undefined;
+      const discovery = handleAgentDiscoveryRequest(req);
+      if (discovery) return discovery;
       const response = await runInWorkerRequest(bindings, () =>
         Sentry.withIsolationScope(() => paraglideMiddleware(req, () => handler.fetch(req))),
       );
       if (isWorkersRuntime() && ctx) ctx.waitUntil(Sentry.flush(2000));
-      return response;
+      return withAgentDiscoveryHeaders(req, response);
     },
   }),
 );
