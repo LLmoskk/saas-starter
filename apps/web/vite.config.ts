@@ -1,3 +1,5 @@
+import { dirname, resolve } from "node:path";
+
 import { loadEnvFile, resolveEnvProfileFromProcess } from "@starter/env/load-env";
 import { paraglideVitePlugin } from "@inlang/paraglide-js";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
@@ -5,9 +7,29 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { cloudflare } from "@cloudflare/vite-plugin";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import { buildVersion, buildVersionPlugin } from "./build-version";
 loadEnvFile(resolveEnvProfileFromProcess(), import.meta.dirname);
+
+// Workers builds enable `browser` mainFields so `@aws-sdk/client-s3` picks FetchHttpHandler,
+// which also remaps `@aws-sdk/xml-builder`'s `./xml-parser` to `xml-parser.browser.js`
+// (`new DOMParser()`). `workerd` has no `DOMParser`, so keep the pure-JS `AwsXmlParser`.
+function awsSdkWorkersXmlParser(): Plugin {
+  return {
+    name: "aws-sdk-workers-xml-parser",
+    enforce: "pre",
+    resolveId(source, importer) {
+      if (
+        this.environment.name === "ssr" &&
+        source === "./xml-parser" &&
+        importer?.replaceAll("\\", "/").includes("/@aws-sdk/xml-builder/")
+      ) {
+        return resolve(dirname(importer), "xml-parser.js");
+      }
+      return null;
+    },
+  };
+}
 export default defineConfig(({ command, isPreview }) => ({
   server: { port: 3001 },
   resolve: { tsconfigPaths: true },
@@ -28,7 +50,10 @@ export default defineConfig(({ command, isPreview }) => ({
     }),
     tailwindcss(),
     ...(command === "build" || isPreview || process.env.CLOUDFLARE_BUILD === "1"
-      ? [cloudflare({ viteEnvironment: { name: "ssr" }, types: { includeRuntime: false } })]
+      ? [
+          awsSdkWorkersXmlParser(),
+          cloudflare({ viteEnvironment: { name: "ssr" }, types: { includeRuntime: false } }),
+        ]
       : []),
     tanstackStart(),
     ...(process.env.SENTRY_AUTH_TOKEN
